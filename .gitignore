@@ -1,0 +1,12 @@
+project_research/
+abc/lib/libtorch/
+abc/torchscripts/*
+*.history
+
+.vscode/
+*.pyc
+__pycache__/
+*.ipynb
+*.venv
+ml/data/*
+ml/models/weights/*
