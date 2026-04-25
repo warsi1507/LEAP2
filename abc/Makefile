@@ -1,4 +1,3 @@
-
 CC   := gcc
 CXX  := g++
 AR   := ar
@@ -37,7 +36,7 @@ MODULES := \
 	src/base/abc src/base/abci src/base/cmd src/base/io src/base/main src/base/exor \
 	src/base/ver src/base/wlc src/base/wln src/base/acb src/base/bac src/base/cba src/base/pla src/base/test \
 	src/map/mapper src/map/mio src/map/super src/map/if src/map/if/acd \
-	src/map/amap src/map/cov src/map/scl src/map/mpm \
+	src/map/amap src/map/cov src/map/scl src/map/mpm src/map/leap2\
 	src/misc/extra src/misc/mvc src/misc/st src/misc/util src/misc/nm \
 	src/misc/vec src/misc/hash src/misc/tim src/misc/bzlib src/misc/zlib \
 	src/misc/mem src/misc/bar src/misc/bbl src/misc/parse src/misc/btor \
@@ -59,6 +58,16 @@ ARCHFLAGS_EXE ?= ./arch_flags
 
 $(ARCHFLAGS_EXE) : arch_flags.c
 	$(CC) $< -o $(ARCHFLAGS_EXE)
+
+# --- LibTorch configuration (added for LEAP2) ---
+TORCH_ROOT ?= $(ABCSRC)/lib/libtorch
+TORCH_INCLUDE = -isystem $(TORCH_ROOT)/include -isystem $(TORCH_ROOT)/include/torch/csrc/api/include
+
+CXXFLAGS += -std=c++17 -D_GLIBCXX_USE_CXX11_ABI=1 $(TORCH_INCLUDE)
+
+LDFLAGS += -L$(TORCH_ROOT)/lib -Wl,-rpath,$(TORCH_ROOT)/lib
+LIBS += -Wl,--no-as-needed -ltorch -ltorch_cpu -lc10 -Wl,--as-needed
+# ------------------------------------------------
 
 INCLUDES += -I$(ABCSRC)/src
 
@@ -145,7 +154,6 @@ endif
 
 endif
 
-# LIBS := -ldl -lrt
 LIBS += -lm
 ifneq ($(OS), $(filter $(OS), FreeBSD OpenBSD NetBSD))
   LIBS += -ldl
@@ -161,7 +169,8 @@ ifdef ABC_USE_LIBSTDCXX
 endif
 
 $(call abc_info,$(MSG_PREFIX)Using CFLAGS=$(CFLAGS))
-CXXFLAGS += $(CFLAGS) -std=c++17 -fno-exceptions
+
+CXXFLAGS += $(CFLAGS) -std=c++17
 
 SRC  :=
 GARBAGE := core core.* *.stackdump ./tags $(PROG) arch_flags
