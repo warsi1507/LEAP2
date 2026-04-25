@@ -19,6 +19,9 @@
 #ifndef ABC__map__mio__mio_h
 #define ABC__map__mio__mio_h
 
+/*------------------ Changes made for LEAP2 ------------------*/
+#include "map/scl/sclLib.h"
+/*------------------------------------------------------------*/
 
 ////////////////////////////////////////////////////////////////////////
 ///                          INCLUDES                                ///
@@ -32,6 +35,12 @@
 
 ABC_NAMESPACE_HEADER_START
 
+/*----------------------------------- Changes made for LEAP2 -----------------------------------*/
+typedef struct Scl_Tree_t_ Scl_Tree_t;
+Scl_Tree_t * Scl_LibertyParse( char * pFileName, int fVerbose );
+void         Scl_LibertyStop( Scl_Tree_t * p, int fVerbose );
+Vec_Str_t *  Scl_LibertyReadGenlibStr( Scl_Tree_t * p, int fVerbose, SC_DontUse dont_use );
+/*----------------------------------------------------------------------------------------------*/
 
 ////////////////////////////////////////////////////////////////////////
 ///                    STRUCTURE DEFINITIONS                         ///

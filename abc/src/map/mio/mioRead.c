@@ -19,7 +19,9 @@
 #include <ctype.h>
 #include "mioInt.h"
 #include "base/io/ioAbc.h"
-
+/*------------------ Changes made for LEAP2 ------------------*/
+#include "map/scl/sclLib.h"
+/*------------------------------------------------------------*/
 ABC_NAMESPACE_IMPL_START
 
 
@@ -93,6 +95,30 @@ Mio_Library_t * Mio_LibraryRead( char * FileName, char * pBuffer, char * Exclude
         if ( pLib != NULL )
             printf ( "Warning: Read extended genlib format but ignoring extensions\n" );
     }
+
+    // If GENLIB parsing failed, try Liberty format using SCL reader
+    if ( pLib == NULL && pBuffer == NULL )
+    {
+        Scl_Tree_t * pTree = Scl_LibertyParse( FileName, fVerbose );
+        if ( pTree != NULL )
+        {
+            SC_DontUse dont_use = {0};   // no dont_use list
+            Vec_Str_t * vGenlib = Scl_LibertyReadGenlibStr( pTree, fVerbose, dont_use );
+            if ( vGenlib != NULL )
+            {
+                // Parse the generated GENLIB string
+                pLib = Mio_LibraryReadBuffer( Vec_StrArray(vGenlib), 0, tExcludeGate, nFaninLimit, fVerbose );
+                if ( pLib )
+                {
+                    pLib->pName = Abc_UtilStrsav( FileName );
+                    printf( "Successfully converted Liberty to GENLIB format.\n" );
+                }
+                Vec_StrFree( vGenlib );
+            }
+            Scl_LibertyStop( pTree, fVerbose );
+        }
+    }
+
     ABC_FREE( pBufferCopy );
     if ( tExcludeGate )
         st__free_table( tExcludeGate );
