@@ -109,9 +109,6 @@ int Abc_CommandDumpTrainingData(Abc_Frame_t* pAbc, int argc, char** argv) {
                     Abc_Print(-2, "Option -o requires an argument.\n");
                     return 1;
                 }
-            } else if (argv[i][1] == 'v' || argv[i][1] == 'h') {
-                // Ignore verbose/help flags for simplicity
-                continue;
             } else {
                 Abc_Print(-2, "Unknown option: %s\n", argv[i]);
                 Abc_Print(-2, "usage: dump_training_data -o <output.pt>\n");
@@ -195,6 +192,9 @@ int Abc_CommandDumpTrainingData(Abc_Frame_t* pAbc, int argc, char** argv) {
     std::vector<int> implementable;
     std::vector<float> delays;
     std::vector<float> normDelays;
+    std::vector<float> areas;
+    std::vector<float> normAreas;
+    std::vector<float> combinedCost;
 
     long featureDim = 0;
 
@@ -214,20 +214,26 @@ int Abc_CommandDumpTrainingData(Abc_Frame_t* pAbc, int argc, char** argv) {
 
             bool is_impl = false;
             float delay = -1.0f;
+            float area = -1.0f;
             
             float best_delay = MAP_FLOAT_LARGE;
+            float best_area  = MAP_FLOAT_LARGE;
             // Check both phases and pick the one with smallest delay
             for (int ph = 0; ph < 2; ++ph) {
                 if (pCut->M[ph].pSuperBest != NULL) {
                     float cur_delay = MAP_MAX(pCut->M[ph].pSuperBest->tDelayMax.Rise,pCut->M[ph].pSuperBest->tDelayMax.Fall);
+                    float cur_area = pCut->M[ph].pSuperBest->Area;
+
                     if (!is_impl || cur_delay < best_delay) {
                         best_delay = cur_delay;
+                        best_area  = cur_area;
                         is_impl = true;
                     }
                 }
             }
             if (is_impl) {
-                delay = best_delay;
+                delay = best_delay; 
+                area  = best_area;
             }
 
             std::vector<float> feats = extractCutFeaturesStatic(maxLevel, maxFanout, maxCutsPerNode, pNode, pCut);
@@ -263,6 +269,9 @@ int Abc_CommandDumpTrainingData(Abc_Frame_t* pAbc, int argc, char** argv) {
             implementable.push_back(is_impl ? 1 : 0);
             delays.push_back(delay);
             normDelays.push_back(-1.0f);
+            areas.push_back(area);
+            normAreas.push_back(-1.0f);
+            combinedCost.push_back(-1.0f);
             cutCount++;
         }
     }
@@ -275,10 +284,25 @@ int Abc_CommandDumpTrainingData(Abc_Frame_t* pAbc, int argc, char** argv) {
     }
     if (max_delay == 0.0f) max_delay = 1.0f;
 
-    // Fill normalized delays for implementable cuts
-    for (size_t i = 0; i < delays.size(); ++i) {
+    float max_area = 0.0f;
+    for (size_t i = 0; i < areas.size(); ++i)
+    {
+        if (implementable[i] && areas[i] > max_area)
+            max_area = areas[i];
+    }
+    if (max_area == 0.0f) max_area = 1.0f;
+
+    float beta = 0.35f;
+
+    // fill the normalized area and delay
+    for (size_t i = 0; i < areas.size(); ++i)
+    {
         if (implementable[i])
+        {
             normDelays[i] = delays[i] / max_delay;
+            normAreas[i] = areas[i] / max_area;
+            combinedCost[i] = (1 - beta) * normDelays[i] + beta * normAreas[i];
+        }
     }
 
     if (truthTables.empty()) {
@@ -296,7 +320,10 @@ int Abc_CommandDumpTrainingData(Abc_Frame_t* pAbc, int argc, char** argv) {
     auto impl_tensor = torch::from_blob(implementable.data(), {N}, torch::kInt32).clone();
     auto delay_tensor = torch::from_blob(delays.data(), {N}, torch::kFloat32).clone();
     auto norm_delay_tensor = torch::from_blob(normDelays.data(), {N}, torch::kFloat32).clone();
-
+    auto area_tensor = torch::from_blob(areas.data(), {N}, torch::kFloat32).clone();
+    auto norm_area_tensor = torch::from_blob(normAreas.data(), {N}, torch::kFloat32).clone();
+    auto combined_tensor = torch::from_blob(combinedCost.data(), {N}, torch::kFloat32).clone();
+    
     // Save using OutputArchive
     try {
         torch::serialize::OutputArchive archive;
@@ -305,6 +332,9 @@ int Abc_CommandDumpTrainingData(Abc_Frame_t* pAbc, int argc, char** argv) {
         archive.write("implementable", impl_tensor);
         archive.write("delays", delay_tensor);
         archive.write("normalized_delays", norm_delay_tensor);
+        archive.write("areas", area_tensor);
+        archive.write("normalized_areas", norm_area_tensor);
+        archive.write("combined_cost", combined_tensor);
         archive.save_to(outFileName);
         Abc_Print(1, "\033[32mSaved %ld samples (features=%ld) to %s\033[0m\n", N, featureDim, outFileName);
     } catch (const c10::Error& e) {

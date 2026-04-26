@@ -35,7 +35,9 @@ def main():
     dataset_pred = []
     for f in pt_files:
         ds = CutDataset(f)
-        mask = ds.implementable.bool().squeeze()
+        # mask = ds.implementable.bool().squeeze()
+        # indices = mask.nonzero(as_tuple=True)[0]
+        mask = ds.implementable.bool().squeeze() & (ds.combined_cost.squeeze() >= 0)
         indices = mask.nonzero(as_tuple=True)[0]
         if len(indices) == 0:
             print(f"{os.path.basename(f)}: skipped (no implementable)")
