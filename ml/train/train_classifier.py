@@ -19,7 +19,7 @@ def parse_args():
     parser.add_argument("--data_dir", type=str, default="./ml/data")
     parser.add_argument("--model_dir", type=str, default="./ml/models/weights")
     parser.add_argument("--batch_size", type=int, default=64)
-    parser.add_argument("--epochs", type=int, default=10)
+    parser.add_argument("--epochs", type=int, default=15)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--plot", action="store_true", help="Plot training curves")
     return parser.parse_args()
@@ -43,7 +43,7 @@ def main():
 
     # Compute pos_weight
     train_impl = []
-    for _, _, _, impl, _ in train_loader:
+    for _, _, _, _, impl, _, _, _ in train_loader:
         train_impl.append(impl)
     train_impl = torch.cat(train_impl)
     num_pos = (train_impl == 1).sum().item()
@@ -67,7 +67,7 @@ def main():
     for epoch in range(args.epochs):
         classifier.train()
         total_loss, correct, total = 0.0, 0, 0
-        for tt, _, _, impl, _ in train_loader:
+        for tt, _, _, _, impl, _, _, _ in train_loader:
             tt, impl = tt.to(device), impl.to(device)
             with torch.no_grad():
                 emb, _ = encoder(tt)
@@ -87,7 +87,7 @@ def main():
         val_loss, val_correct, val_total = 0.0, 0, 0
         all_probs, all_targets = [], []
         with torch.no_grad():
-            for tt, _, _, impl, _ in val_loader:
+            for tt, _, _, _, impl, _, _, _ in val_loader:
                 tt, impl = tt.to(device), impl.to(device)
                 emb, _ = encoder(tt)
                 logits = classifier(emb)
@@ -131,8 +131,8 @@ def main():
         plt.plot(epochs_range, history['val_auc'], label='Val AUC', color='green')
         plt.xlabel('Epoch'); plt.ylabel('AUC'); plt.title('ROC‑AUC'); plt.legend()
         plt.tight_layout()
-        plt.savefig(os.path.join(args.model_dir, "classifier_training_curves.png"))
-        # plt.show()
+        # plt.savefig(os.path.join(args.model_dir, "classifier_training_curves.png"))
+        plt.show()
 
 if __name__ == "__main__":
     main()

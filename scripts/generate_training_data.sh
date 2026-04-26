@@ -8,9 +8,9 @@ cd "$(dirname "$0")/.."
 ABC_DIR="./abc"
 ABC_BIN="./abc"
 
-LIB_FILE="asap7_clean.lib"
-GENLIB_FILE="asap7.genlib"
-SUPER_FILE="asap7.super"
+LIB_FILE="NangateOpenCellLibrary_typical.lib"
+GENLIB_FILE="NangateOpenCellLibrary.genlib"
+SUPER_FILE="NangateOpenCellLibrary.super"
 
 BENCH_DIR="./benchmarks/training"
 OUTPUT_DIR="./ml/data"
@@ -29,7 +29,6 @@ if [ ! -f "$GENLIB_FILE" ] || [ ! -f "$SUPER_FILE" ]; then
         write_genlib $GENLIB_FILE;
         read_library $GENLIB_FILE;
         super $GENLIB_FILE;
-        write_super $SUPER_FILE;
     "
 else
     echo "Library already exists, skipping..."
@@ -60,13 +59,11 @@ for file in ../benchmarks/training/*; do
         read_super $SUPER_FILE;
         $READ_CMD;
         strash;
-        resyn2;
-        resyn2;
         dump_training_data -o $out;
         quit;
     "
 
-    echo "  -> Saved to $out"
+    echo "-> Saved to $out"
 done
 
 echo "=== Done ==="

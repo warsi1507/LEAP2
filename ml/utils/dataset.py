@@ -18,7 +18,8 @@ class CutDataset(Dataset):
         super().__init__()
         
         data = torch.load(pt_file, weights_only=False)
-        keys = ['truth_tables', 'features', 'delays', 'implementable', 'normalized_delays']
+        keys = ['truth_tables', 'features', 'delays', 'implementable',
+                'normalized_delays', 'areas', 'normalized_areas', 'combined_cost']
         
         is_dict = isinstance(data, dict)
         for key in keys:
@@ -30,13 +31,16 @@ class CutDataset(Dataset):
     def __len__(self) -> int:
         return len(self.truth_tables)
 
-    def __getitem__(self, idx: int) -> Tuple[Tensor, Tensor, Tensor, Tensor, Tensor]:
+    def __getitem__(self, idx: int) -> Tuple[Tensor, Tensor, Tensor, Tensor, Tensor, Tensor, Tensor, Tensor]:
         return (
             self.truth_tables[idx],
             self.features[idx],
             self.delays[idx],
+            self.areas[idx],
             self.implementable[idx],
-            self.normalized_delays[idx]
+            self.normalized_delays[idx],
+            self.normalized_areas[idx],
+            self.combined_cost[idx]
         )
 
 

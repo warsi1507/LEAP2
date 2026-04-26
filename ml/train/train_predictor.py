@@ -69,10 +69,10 @@ def main():
     for epoch in range(args.epochs):
         model.train()
         total_loss = 0
-        for tt, feat, _, _, delay in train_loader:
-            tt, feat, delay = tt.to(device), feat.to(device), delay.to(device)
+        for tt, feat, _, _, impl, _, _, cost in train_loader:
+            tt, feat, cost = tt.to(device), feat.to(device), cost.to(device)
             pred = model(tt, feat)
-            loss = criterion(pred, delay)
+            loss = criterion(pred, cost)
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
@@ -83,10 +83,10 @@ def main():
         model.eval()
         val_loss = 0
         with torch.no_grad():
-            for tt, feat, _, _, delay in val_loader:
-                tt, feat, delay = tt.to(device), feat.to(device), delay.to(device)
+            for tt, feat, _, _, impl, _, _, cost in val_loader:
+                tt, feat, cost = tt.to(device), feat.to(device), cost.to(device)
                 pred = model(tt, feat)
-                loss = criterion(pred, delay)
+                loss = criterion(pred, cost)
                 val_loss += loss.item() * tt.size(0)
         val_loss /= len(val_loader)
         val_losses.append(val_loss)
@@ -104,8 +104,8 @@ def main():
         plt.ylabel('Loss')
         plt.legend()
         plt.title(f'Delay Predictor (Heads={args.num_heads})')
-        plt.savefig(os.path.join(args.model_dir, "delay_training_curves.png"))
-        # plt.show()
+        # plt.savefig(os.path.join(args.model_dir, "delay_training_curves.png"))
+        plt.show()
 
 if __name__ == "__main__":
     main()

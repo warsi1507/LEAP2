@@ -21,7 +21,7 @@ def parse_args():
     parser.add_argument("--data_dir", type=str, default="./ml/data", help="Directory with .pt files")
     parser.add_argument("--output_dir", type=str, default="./ml/models/weights", help="Where to save encoder")
     parser.add_argument("--batch_size", type=int, default=64)
-    parser.add_argument("--epochs", type=int, default=20)
+    parser.add_argument("--epochs", type=int, default=25)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--pairs_per_bin", type=int, default=2000)
     return parser.parse_args()
