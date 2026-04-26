@@ -10,3 +10,6 @@ __pycache__/
 *.venv
 ml/data/*
 ml/models/weights/*
+
+*.csv
+*.log

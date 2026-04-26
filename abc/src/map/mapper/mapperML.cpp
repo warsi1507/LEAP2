@@ -217,14 +217,6 @@ static void RunEncoderClassifier( Map_MlContext_t * pCtx, std::vector<CutRec> & 
         }
     }
 
-    float min_s = 1e9f, max_s = -1e9f, sum = 0.0f;
-    for ( int i = 0; i < N; ++i ) {
-        float s = recs[i].score;
-        min_s = std::min(min_s, s);
-        max_s = std::max(max_s, s);
-        sum  += s;
-    }
-    Abc_Print(1, "Score stats: min=%.3f max=%.3f avg=%.3f\n", min_s, max_s, sum / N);
 }
 
 static void RunDelayPredictor( Map_MlContext_t * pCtx, std::vector<CutRec> & recs ){
@@ -276,7 +268,7 @@ static void RunSweep( Map_Man_t * pMan, std::vector<CutRec> & recs,
         int end  = nodeStart[i + 1];
         if ( base == end ) continue;
 
-        /* Compute arrival per cut and split by implementable polarity */
+        // Compute arrival per cut and split by implementable polarity
         std::vector<std::pair<float,int>> posCuts, negCuts;
         for ( int r = base; r < end; ++r )
         {
@@ -305,7 +297,7 @@ static void RunSweep( Map_Man_t * pMan, std::vector<CutRec> & recs,
             if ( canNeg ) negCuts.push_back({ arr, r });
         }
 
-        /* Need at least one cut covering each phase */
+        // Need at least one cut covering each phase 
         if ( posCuts.empty() || negCuts.empty() )
         {
             skipNode[i] = true;
@@ -315,13 +307,13 @@ static void RunSweep( Map_Man_t * pMan, std::vector<CutRec> & recs,
         std::sort( posCuts.begin(), posCuts.end() );
         std::sort( negCuts.begin(), negCuts.end() );
 
-        /* Guarantee best pos and best neg cut are kept */
+        // Guarantee best pos and best neg cut are kept
         std::vector<int> selected;
         selected.push_back( posCuts[0].second );
         if ( negCuts[0].second != posCuts[0].second )
             selected.push_back( negCuts[0].second );
 
-        /* Fill remaining slots from combined sorted list (no duplicates) */
+        // Fill remaining slots from combined sorted list (no duplicates) 
         std::vector<std::pair<float,int>> allCuts = posCuts;
         allCuts.insert( allCuts.end(), negCuts.begin(), negCuts.end() );
         std::sort( allCuts.begin(), allCuts.end() );
@@ -338,7 +330,7 @@ static void RunSweep( Map_Man_t * pMan, std::vector<CutRec> & recs,
                 selected.push_back( idx );
         }
 
-        /* Update keep flags and compute node's average arrival */
+        // Update keep flags and compute node's average arrival 
         for ( int r = base; r < end; ++r ) recs[r].keep = false;
         float sumArr = 0.0f;
         for ( int idx : selected )
@@ -372,11 +364,11 @@ static void PruneLists( Map_Man_t * pMan, std::vector<CutRec> & recs,
 
         int b = nodeStart[i];
         int e = nodeStart[i + 1];
-        if ( b == e ) continue;   /* no non-trivial cuts recorded */
+        if ( b == e ) continue;   // no non-trivial cuts recorded
 
         if ( skipNode[i] )
         {
-            std::vector<std::pair<int,int>> order; /* (priority, cut index) */
+            std::vector<std::pair<int,int>> order; // (priority, cut index)
             order.reserve( e - b );
             for ( int r = b; r < e; ++r )
             {
@@ -396,7 +388,7 @@ static void PruneLists( Map_Man_t * pMan, std::vector<CutRec> & recs,
                 keep.push_back( recs[kv.second].pCut );
             }
 
-            if ( keep.empty() ) continue;   /* truly nothing – leave as-is */
+            if ( keep.empty() ) continue;   // truly nothing – leave as-is
 
             Map_Cut_t * pPrev = pNode->pCuts;
             pPrev->pNext = NULL;
@@ -409,7 +401,7 @@ static void PruneLists( Map_Man_t * pMan, std::vector<CutRec> & recs,
             continue;
         }
 
-        /* Normal ML-guided path: sort by (keep desc, estArr asc, delay asc, score desc) */
+        // Normal ML-guided path: sort by (keep desc, estArr asc, delay asc, score desc)
         std::sort( recs.begin() + b, recs.begin() + e,
             []( const CutRec & a, const CutRec & b )
             {
@@ -485,11 +477,10 @@ void Map_MlParamsDefault( Map_MlParams_t * p )
 /* ---------- Main entry point ------------------------------------------------ */
 int Map_MlFilterCuts( Map_Man_t * pMan, Map_MlContext_t * pCtx, const Map_MlParams_t * pParams )
 {
-    Abc_Print(1, "ML: Running cut filtering...\n");
     if ( !pMan || !pCtx || !pCtx->valid || !pParams )
         return 0;
 
-    /* Compute global normalisation constants */
+    // Compute global normalisation constants
     int maxLevel  = Map_MappingGetMaxLevel( pMan );
     int maxFanout = 1;
     int maxCuts   = 1;
@@ -511,7 +502,7 @@ int Map_MlFilterCuts( Map_Man_t * pMan, Map_MlContext_t * pCtx, const Map_MlPara
         }
     }
 
-    /* Collect all non-trivial cuts into flat vector */
+    // Collect all non-trivial cuts into flat vector
     std::vector<CutRec> recs;
     std::vector<int>    nodeStart;
     recs.reserve( pMan->vMapObjs->nSize * 16 );
@@ -520,20 +511,11 @@ int Map_MlFilterCuts( Map_Man_t * pMan, Map_MlContext_t * pCtx, const Map_MlPara
     if ( recs.empty() )
         return 1;
 
-    Abc_Print(1, "ML: Total cuts = %d\n", (int)recs.size());
-
     /* ---- Phase 1: run classifier ---- */
     torch::InferenceMode guard;
     RunEncoderClassifier( pCtx, recs, pParams->fThreshold );
 
-    int alive = 0;
-    for ( const auto & r : recs )
-        if ( r.keep ) alive++;
-    Abc_Print(1, "ML: Alive cuts after classifier = %d\n", alive);
-
-    /* ---- Phase 2: fallback for nodes where classifier found nothing ----
-     * Use exact supergate-table lookup (both polarities).
-     * BUG FIX: old code set uTruth[1] = uTruth[0]; correct value is 0.   */
+    /* ---- Phase 2: fallback for nodes where classifier found nothing ----*/
     std::vector<bool> skipNode( pMan->vMapObjs->nSize, false );
     int fallbackNodes = 0, stillEmpty = 0;
 
@@ -549,7 +531,7 @@ int Map_MlFilterCuts( Map_Man_t * pMan, Map_MlContext_t * pCtx, const Map_MlPara
 
         if ( !any )
         {
-            /* Classifier found nothing – fall back to exact table lookup */
+            // Classifier found nothing – fall back to exact table lookup
             ++fallbackNodes;
             for ( int r = b; r < e; ++r )
                 recs[r].keep = IsImplementable( pMan->pSuperLib, recs[r].tt_pos, recs[r].tt_neg);
@@ -560,15 +542,12 @@ int Map_MlFilterCuts( Map_Man_t * pMan, Map_MlContext_t * pCtx, const Map_MlPara
 
             if ( !any2 )
             {
-                /* Truly no implementable cut found – skip ML sweep for this node */
+                // Truly no implementable cut found – skip ML sweep for this node
                 skipNode[i] = true;
                 ++stillEmpty;
             }
         }
     }
-
-    Abc_Print(1, "ML: Fallback nodes (classifier miss) = %d, truly empty = %d\n",
-              fallbackNodes, stillEmpty);
 
     /* ---- Phase 3: delay predictor ---- */
     RunDelayPredictor( pCtx, recs );
@@ -579,7 +558,6 @@ int Map_MlFilterCuts( Map_Man_t * pMan, Map_MlContext_t * pCtx, const Map_MlPara
     /* ---- Phase 5: rewrite cut linked-lists ---- */
     PruneLists( pMan, recs, nodeStart, skipNode, pParams->nTopK );
 
-    /* Diagnostics */
     int totalKept = 0;
     for ( int i = 0; i < pMan->vMapObjs->nSize; ++i )
     {
@@ -590,9 +568,6 @@ int Map_MlFilterCuts( Map_Man_t * pMan, Map_MlContext_t * pCtx, const Map_MlPara
             ++cnt;
         totalKept += cnt;
     }
-    Abc_Print(1, "ML: Cuts after pruning = %d (was %d, %.1f%% reduction)\n",
-              totalKept, (int)recs.size(),
-              recs.empty() ? 0.0 : 100.0 * (1.0 - (double)totalKept / (double)recs.size()) );
 
     return 1;
 }

@@ -79,6 +79,21 @@ int Map_Mapping( Map_Man_t * p )
         if ( !Map_MlFilterCuts( p, (Map_MlContext_t *)p->pMlCtx, &mlPar ) )
             Abc_Print( 1, "ML skipped (unsafe pruning).\n.\n" );
     }
+    // Count cuts that will actually be used for supergate matching
+    {
+        int i, totalCuts = 0;
+        for ( i = 0; i < p->vMapObjs->nSize; i++ )
+        {
+            Map_Node_t * pNode = (Map_Node_t *)p->vMapObjs->pArray[i];
+            if ( pNode && Map_NodeIsAnd( pNode ) )
+            {
+                Map_Cut_t * pCut;
+                for ( pCut = pNode->pCuts->pNext; pCut; pCut = pCut->pNext )
+                    totalCuts++;
+            }
+        }
+        p->nCutsUsed = totalCuts;
+    }
     /*------------------------------------------------------------------------------------*/
 
     // derive the truth tables 

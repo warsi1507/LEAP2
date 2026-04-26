@@ -194,6 +194,7 @@ clk = Abc_Clock();
 
     // reconstruct the network after mapping (use buffers when user requested or in the area mode)
     pNtkNew = Abc_NtkFromMap( pMan, pNtk, fUseBuffs || (DelayTarget == (double)ABC_INFINITY) );
+    pNtkNew->nCutsUsed = pMan->nCutsUsed;
     if ( Mio_LibraryHasProfile(pLib) )
         Mio_LibraryTransferProfile2( (Mio_Library_t *)Abc_FrameReadLibGen(), pLib );
     /*------------------ Changes made for LEAP2 ------------------*/

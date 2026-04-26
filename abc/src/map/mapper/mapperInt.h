@@ -165,14 +165,15 @@ struct Map_ManStruct_t_
     abctime             time2;         // time to transfer to the mapping structure
     abctime             time3;         // time to transfer to the mapping structure
     
-    /*------------------ Changes made for LEAP2 ------------------*/
+    /*---------------------------- Changes made for LEAP2 ----------------------------*/
     //ML-guided cut filtering (LEAP2)
     int               fUseML;          // enable ML filtering
     void *            pMlCtx;          // pointer to ML context
     int               nMlTopK;         // top-K cuts per node
     float             fMlThreshold;    // classifier threshold
     float             fMlBeta;         // ranking weight
-    /*------------------------------------------------------------*/
+    int               nCutsUsed;       // total number of cuts presented to the matcher
+    /*--------------------------------------------------------------------------------*/
 };
 
 // the supergate library
