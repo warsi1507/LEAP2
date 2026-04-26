@@ -20828,8 +20828,18 @@ int Abc_CommandMap( Abc_Frame_t * pAbc, int argc, char ** argv )
     int fUseProfile;
     int fUseBuffs;
     int fVerbose;
+    int   fUseML;
+    int   nTopK;
+    float fThreshold;
+    float fBeta;
+    const char * pModelDir;
+
     int c;
-    extern Abc_Ntk_t * Abc_NtkMap( Abc_Ntk_t * pNtk, Mio_Library_t* userLib, double DelayTarget, double AreaMulti, double DelayMulti, float LogFan, float Slew, float Gain, int nGatesMin, int fRecovery, int fSwitching, int fSkipFanout, int fUseProfile, int fUseBuffs, int fVerbose );
+    extern Abc_Ntk_t * Abc_NtkMap( Abc_Ntk_t * pNtk, Mio_Library_t* userLib, 
+                                    double DelayTarget, double AreaMulti, double DelayMulti, float LogFan, float Slew, 
+                                    float Gain, int nGatesMin, int fRecovery, int fSwitching, int fSkipFanout, 
+                                    int fUseProfile, int fUseBuffs, int fVerbose, int fUseML, int nTopK, float fThreshold, 
+                                    float fBeta, const char * pModelDir);
     extern int Abc_NtkFraigSweep( Abc_Ntk_t * pNtk, int fUseInv, int fExdc, int fVerbose, int fVeryVerbose );
 
     pNtk = Abc_FrameReadNtk(pAbc);
@@ -20845,8 +20855,14 @@ int Abc_CommandMap( Abc_Frame_t * pAbc, int argc, char ** argv )
     fUseProfile = 0;
     fUseBuffs   = 0;
     fVerbose    = 0;
+    fUseML      = 0;
+    nTopK       = 10;
+    fThreshold  = 0.3f;
+    fBeta       = 10.0f;
+    pModelDir   = "./torchscripts";
+
     Extra_UtilGetoptReset();
-    while ( ( c = Extra_UtilGetopt( argc, argv, "DABFSGMarspfuovh" ) ) != EOF )
+    while ( ( c = Extra_UtilGetopt( argc, argv, "DABFSGMarspfuovhmk:t:d:" ) ) != EOF )
     {
         switch ( c )
         {
@@ -20947,6 +20963,18 @@ int Abc_CommandMap( Abc_Frame_t * pAbc, int argc, char ** argv )
         case 'v':
             fVerbose ^= 1;
             break;
+        case 'm':
+            fUseML = 1;
+            break;
+        case 'k':
+            nTopK = atoi(globalUtilOptarg);
+            break;
+        case 't':
+            fThreshold = (float)atof(globalUtilOptarg);
+            break;
+        case 'd':
+            pModelDir = globalUtilOptarg;
+            break;
         case 'h':
             goto usage;
         default:
@@ -20980,7 +21008,7 @@ int Abc_CommandMap( Abc_Frame_t * pAbc, int argc, char ** argv )
         }
         Abc_Print( 0, "The network was strashed and balanced before mapping.\n" );
         // get the new network
-        pNtkRes = Abc_NtkMap( pNtk, /*userLib=*/NULL, DelayTarget, AreaMulti, DelayMulti, LogFan, Slew, Gain, nGatesMin, fRecovery, fSwitching, fSkipFanout, fUseProfile, fUseBuffs, fVerbose );
+        pNtkRes = Abc_NtkMap( pNtk, /*userLib=*/NULL, DelayTarget, AreaMulti, DelayMulti, LogFan, Slew, Gain, nGatesMin, fRecovery, fSwitching, fSkipFanout, fUseProfile, fUseBuffs, fVerbose, fUseML, nTopK, fThreshold, fBeta, pModelDir );
         if ( pNtkRes == NULL )
         {
             Abc_NtkDelete( pNtk );
@@ -20992,7 +21020,7 @@ int Abc_CommandMap( Abc_Frame_t * pAbc, int argc, char ** argv )
     else
     {
         // get the new network
-        pNtkRes = Abc_NtkMap( pNtk, /*userLib=*/NULL, DelayTarget, AreaMulti, DelayMulti, LogFan, Slew, Gain, nGatesMin, fRecovery, fSwitching, fSkipFanout, fUseProfile, fUseBuffs, fVerbose );
+        pNtkRes = Abc_NtkMap( pNtk, /*userLib=*/NULL, DelayTarget, AreaMulti, DelayMulti, LogFan, Slew, Gain, nGatesMin, fRecovery, fSwitching, fSkipFanout, fUseProfile, fUseBuffs, fVerbose, fUseML, nTopK, fThreshold, fBeta, pModelDir );
         if ( pNtkRes == NULL )
         {
             Abc_Print( -1, "Mapping has failed.\n" );
@@ -21019,7 +21047,8 @@ usage:
         sprintf(Buffer, "not used" );
     else
         sprintf(Buffer, "%.3f", DelayTarget );
-    Abc_Print( -2, "usage: map [-DABFSG float] [-M num] [-arspfuovh]\n" );
+    // Abc_Print( -2, "usage: map [-DABFSG float] [-M num] [-arspfuovh]\n" );
+    Abc_Print( -2, "usage: map [-DABFSG float] [-M num] [-arspfuovh] [-m] [-k num] [-t float] [-d dir]\n" );    
     Abc_Print( -2, "\t           performs standard cell mapping of the current network\n" );
     Abc_Print( -2, "\t-D float : sets the global required times [default = %s]\n", Buffer );
     Abc_Print( -2, "\t-A float : \"area multiplier\" to bias gate selection [default = %.2f]\n", AreaMulti );
@@ -21037,6 +21066,10 @@ usage:
     Abc_Print( -2, "\t-o       : toggles using buffers to decouple combinational outputs [default = %s]\n", fUseBuffs? "yes": "no" );
     Abc_Print( -2, "\t-v       : toggles verbose output [default = %s]\n", fVerbose? "yes": "no" );
     Abc_Print( -2, "\t-h       : print the command usage\n");
+    Abc_Print( -2, "\t-m       : enable ML-guided cut filtering [default = %s]\n", fUseML? "yes": "no" );
+    Abc_Print( -2, "\t-k num   : top K cuts per node after ML sweep [default = %d]\n", nTopK );
+    Abc_Print( -2, "\t-t float : classifier threshold [default = %.2f]\n", fThreshold );
+    Abc_Print( -2, "\t-d path  : directory with TorchScript models [default = %s]\n", pModelDir );
     return 1;
 }
 

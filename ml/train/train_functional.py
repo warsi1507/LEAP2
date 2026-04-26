@@ -61,13 +61,16 @@ def main():
             j = random.randint(0, num_samples-1)
             if i == j:
                 continue
+
             hamming = bin(all_tt[i] ^ all_tt[j]).count('1')
             norm_dist = hamming / 32.0
             if low <= norm_dist < high:
                 bin_pairs.append((i, j))
             attempts += 1
+        
         print(f"{bin_name}: generated {len(bin_pairs)} pairs")
         pair_indices.extend(bin_pairs)
+    
     random.shuffle(pair_indices)
     print(f"Total pairs: {len(pair_indices)}")
 
@@ -84,11 +87,14 @@ def main():
             tt1, tt2 = tt1.to(device), tt2.to(device)
             emb1, bin1 = encoder(tt1)
             emb2, bin2 = encoder(tt2)
+
             loss = functional_loss(emb1, emb2, bin1, bin2)
+
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
             total_loss += loss.item() * tt1.size(0)
+        
         avg_loss = total_loss / len(pair_dataset)
         print(f"Epoch {epoch+1:2d}: Functional Loss = {avg_loss:.4f}")
 

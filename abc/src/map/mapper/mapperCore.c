@@ -60,18 +60,33 @@ int Map_Mapping( Map_Man_t * p )
     if ( p->fVerbose )
         Map_MappingReportChoices( p ); 
     Map_MappingSetChoiceLevels( p ); // should always be called before mapping!
-//    return 1;
+    //    return 1;
 
     // compute the cuts of nodes in the DFS order
     clk = Abc_Clock();
     Map_MappingCuts( p );
     p->timeCuts = Abc_Clock() - clk;
+
+    /*------------------------------ Changes made for LEAP2 ------------------------------*/
+    if ( p->fUseML && p->pMlCtx )
+    {
+        Map_MlParams_t mlPar;
+        Map_MlParamsDefault( &mlPar );
+        mlPar.nTopK      = p->nMlTopK;
+        mlPar.fThreshold = p->fMlThreshold;
+        mlPar.fBeta      = p->fMlBeta;
+
+        if ( !Map_MlFilterCuts( p, (Map_MlContext_t *)p->pMlCtx, &mlPar ) )
+            Abc_Print( 1, "ML skipped (unsafe pruning).\n.\n" );
+    }
+    /*------------------------------------------------------------------------------------*/
+
     // derive the truth tables 
     clk = Abc_Clock();
     Map_MappingTruths( p );
     p->timeTruth = Abc_Clock() - clk;
     //////////////////////////////////////////////////////////////////////
-//ABC_PRT( "Truths", Abc_Clock() - clk );
+    //ABC_PRT( "Truths", Abc_Clock() - clk );
 
     //////////////////////////////////////////////////////////////////////
     // compute the minimum-delay mapping
@@ -83,6 +98,7 @@ int Map_Mapping( Map_Man_t * p )
     // compute the references and collect the nodes used in the mapping
     Map_MappingSetRefs( p );
     p->AreaBase = Map_MappingGetArea( p );
+
 if ( p->fVerbose )
 {
 printf( "Delay    : %s = %8.2f  Flow = %11.1f  Area = %11.1f  %4.1f %%   ", 
@@ -113,6 +129,7 @@ ABC_PRT( "Time", p->timeMatch );
         // compute the references and collect the nodes used in the mapping
         Map_MappingSetRefs( p );
         p->AreaFinal = Map_MappingGetArea( p );
+
 if ( p->fVerbose )
 {
 printf( "AreaFlow : %s = %8.2f  Flow = %11.1f  Area = %11.1f  %4.1f %%   ", 
@@ -122,6 +139,7 @@ printf( "AreaFlow : %s = %8.2f  Flow = %11.1f  Area = %11.1f  %4.1f %%   ",
                     100.0*(p->AreaBase-p->AreaFinal)/p->AreaBase );
 ABC_PRT( "Time", Abc_Clock() - clk );
 }
+
     }
     p->timeArea += Abc_Clock() - clk;
     //////////////////////////////////////////////////////////////////////
@@ -139,6 +157,7 @@ ABC_PRT( "Time", Abc_Clock() - clk );
         // compute the references and collect the nodes used in the mapping
         Map_MappingSetRefs( p );
         p->AreaFinal = Map_MappingGetArea( p );
+    
 if ( p->fVerbose )
 {
 printf( "Area     : %s = %8.2f  Flow = %11.1f  Area = %11.1f  %4.1f %%   ", 
@@ -148,6 +167,7 @@ printf( "Area     : %s = %8.2f  Flow = %11.1f  Area = %11.1f  %4.1f %%   ",
                     100.0*(p->AreaBase-p->AreaFinal)/p->AreaBase );
 ABC_PRT( "Time", Abc_Clock() - clk );
 }
+
     }
     p->timeArea += Abc_Clock() - clk;
     //////////////////////////////////////////////////////////////////////
@@ -165,6 +185,7 @@ ABC_PRT( "Time", Abc_Clock() - clk );
         // compute the references and collect the nodes used in the mapping
         Map_MappingSetRefs( p );
         p->AreaFinal = Map_MappingGetArea( p );
+
 if ( p->fVerbose )
 {
 printf( "Area     : %s = %8.2f  Flow = %11.1f  Area = %11.1f  %4.1f %%   ", 
@@ -174,6 +195,7 @@ printf( "Area     : %s = %8.2f  Flow = %11.1f  Area = %11.1f  %4.1f %%   ",
                     100.0*(p->AreaBase-p->AreaFinal)/p->AreaBase );
 ABC_PRT( "Time", Abc_Clock() - clk );
 }
+
     }
     p->timeArea += Abc_Clock() - clk;
     //////////////////////////////////////////////////////////////////////
@@ -191,6 +213,7 @@ ABC_PRT( "Time", Abc_Clock() - clk );
         // compute the references and collect the nodes used in the mapping
         Map_MappingSetRefs( p );
         p->AreaFinal = Map_MappingGetArea( p );
+
 if ( p->fVerbose )
 {
 printf( "Switching: %s = %8.2f  Flow = %11.1f  Area = %11.1f  %4.1f %%   ", 
@@ -209,6 +232,7 @@ ABC_PRT( "Time", Abc_Clock() - clk );
         // compute the references and collect the nodes used in the mapping
         Map_MappingSetRefs( p );
         p->AreaFinal = Map_MappingGetArea( p );
+
 if ( p->fVerbose )
 {
 printf( "Switching: %s = %8.2f  Flow = %11.1f  Area = %11.1f  %4.1f %%   ", 
@@ -218,6 +242,7 @@ printf( "Switching: %s = %8.2f  Flow = %11.1f  Area = %11.1f  %4.1f %%   ",
                     100.0*(p->AreaBase-p->AreaFinal)/p->AreaBase );
 ABC_PRT( "Time", Abc_Clock() - clk );
 }
+
     }
     p->timeArea += Abc_Clock() - clk;
     //////////////////////////////////////////////////////////////////////

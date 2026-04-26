@@ -22,6 +22,8 @@
 #include "base/main/main.h"
 #include "map/mio/mio.h"
 #include "map/mapper/mapper.h"
+#include "map/mapper/mapperInt.h"
+#include "map/mapper/mapperML.h"
 #include "misc/util/utilNam.h"
 #include "map/scl/sclCon.h"
 #include "map/scl/sclLib.h"
@@ -59,7 +61,11 @@ static Abc_Obj_t *  Abc_NodeFromMapSuperChoice_rec( Abc_Ntk_t * pNtkNew, Map_Sup
   SeeAlso     []
 
 ***********************************************************************/
-Abc_Ntk_t * Abc_NtkMap( Abc_Ntk_t * pNtk, Mio_Library_t* userLib, double DelayTarget, double AreaMulti, double DelayMulti, float LogFan, float Slew, float Gain, int nGatesMin, int fRecovery, int fSwitching, int fSkipFanout, int fUseProfile, int fUseBuffs, int fVerbose )
+Abc_Ntk_t * Abc_NtkMap( Abc_Ntk_t * pNtk, Mio_Library_t* userLib, 
+                        double DelayTarget, double AreaMulti, double DelayMulti, float LogFan, float Slew, 
+                        float Gain, int nGatesMin, int fRecovery, int fSwitching, int fSkipFanout, 
+                        int fUseProfile, int fUseBuffs, int fVerbose, int fUseML, int nTopK, float fThreshold, 
+                        float fBeta, const char * pModelDir)
 {
     static int fUseMulti = 0;
     int fShowSwitching = 1;
@@ -146,6 +152,28 @@ Abc_Ntk_t * Abc_NtkMap( Abc_Ntk_t * pNtk, Mio_Library_t* userLib, double DelayTa
     if ( pSwitching ) Vec_IntFree( vSwitching );
     if ( pMan == NULL )
         return NULL;
+
+    /*------------------------ Changes made for LEAP2 ------------------------*/
+    if ( fUseML )
+    {
+        pMan->fUseML       = fUseML;
+        pMan->nMlTopK      = nTopK;
+        pMan->fMlThreshold = fThreshold;
+        pMan->fMlBeta      = fBeta;
+
+        pMan->pMlCtx = Map_MlContextCreate(pModelDir);
+        if ( !pMan->pMlCtx )
+        {
+            Abc_Print( -1, "ML models failed to load. Running without ML.\n" );
+            pMan->fUseML = 0;   // disable ML if loading failed
+        }
+    }
+    else
+    {
+        pMan->fUseML = 0;
+    }
+    /*------------------------------------------------------------------------*/
+
 clk = Abc_Clock();
     Map_ManSetSwitching( pMan, fSwitching );
     Map_ManSetSkipFanout( pMan, fSkipFanout );
@@ -155,6 +183,10 @@ clk = Abc_Clock();
         Map_ManCreateNodeDelays( pMan, LogFan );
     if ( !Map_Mapping( pMan ) )
     {
+        /*------------------ Changes made for LEAP2 ------------------*/
+        if ( pMan->pMlCtx )
+            Map_MlContextFree( (Map_MlContext_t *)pMan->pMlCtx );
+        /*------------------------------------------------------------*/
         Map_ManFree( pMan );
         return NULL;
     }
@@ -164,6 +196,10 @@ clk = Abc_Clock();
     pNtkNew = Abc_NtkFromMap( pMan, pNtk, fUseBuffs || (DelayTarget == (double)ABC_INFINITY) );
     if ( Mio_LibraryHasProfile(pLib) )
         Mio_LibraryTransferProfile2( (Mio_Library_t *)Abc_FrameReadLibGen(), pLib );
+    /*------------------ Changes made for LEAP2 ------------------*/
+    if ( pMan->pMlCtx )
+        Map_MlContextFree( (Map_MlContext_t *)pMan->pMlCtx );
+    /*------------------------------------------------------------*/
     Map_ManFree( pMan );
     if ( pNtkNew == NULL )
         return NULL;
@@ -582,6 +618,7 @@ Abc_Ntk_t * Abc_NtkSuperChoice( Abc_Ntk_t * pNtk )
     pNtkNew = Abc_NtkFromMapSuperChoice( pMan, pNtk );
     if ( pNtkNew == NULL )
         return NULL;
+    
     Map_ManFree( pMan );
 
     // make sure that everything is okay
