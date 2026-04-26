@@ -28,7 +28,7 @@ class MultiHeadAttentionPooling(nn.Module):
         self.Wk = nn.Linear(d, d)
         self.Wv = nn.Linear(d, d)
 
-    def forward(self, root, leaves):
+    def forward(self, root, leaves, padding_mask):
         """
         Forward pass for attention pooling.
         
@@ -48,9 +48,12 @@ class MultiHeadAttentionPooling(nn.Module):
         q = q.unsqueeze(1)
         
         # Mask out non-existent padded leaves (all features zero)
-        mask = (leaves.abs().sum(dim=-1) > 0)
+        # mask = (leaves.abs().sum(dim=-1) > 0)
+        # scores = (q * k).sum(-1) / (self.head_dim ** 0.5)
+        # scores = scores.masked_fill(~mask.unsqueeze(-1), float('-inf'))
+        # alpha = torch.softmax(scores, dim=1)
         scores = (q * k).sum(-1) / (self.head_dim ** 0.5)
-        scores = scores.masked_fill(~mask.unsqueeze(-1), float('-inf'))
+        scores = scores.masked_fill(~padding_mask.unsqueeze(-1), float('-inf'))
         alpha = torch.softmax(scores, dim=1)
         
         context = (alpha.unsqueeze(-1) * v).sum(1)
@@ -145,9 +148,11 @@ class DelayPredictor(nn.Module):
         root = features[:, 0]
         leaves = features[:, 1:]
         
+        padding_mask = (leaves.abs().sum(dim=-1) > 0)
+        
         zr = self.struct_enc(root)
         zl = self.struct_enc(leaves)
-        f_struct = self.attn(zr, zl)
+        f_struct = self.attn(zr, zl, padding_mask)
         
         # Fuse functional and structural embeddings
         x = torch.cat([h, f_struct], dim=1)

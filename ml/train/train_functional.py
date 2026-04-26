@@ -62,7 +62,7 @@ def main():
             if i == j:
                 continue
 
-            hamming = bin(all_tt[i] ^ all_tt[j]).count('1')
+            hamming = int.bit_count(int(all_tt[i] ^ all_tt[j]) & 0xFFFFFFFF)
             norm_dist = hamming / 32.0
             if low <= norm_dist < high:
                 bin_pairs.append((i, j))
@@ -75,7 +75,7 @@ def main():
     print(f"Total pairs: {len(pair_indices)}")
 
     pair_dataset = PairDataset(all_tt, pair_indices)
-    pair_loader = DataLoader(pair_dataset, batch_size=args.batch_size, shuffle=True)
+    pair_loader = DataLoader(pair_dataset, batch_size=args.batch_size, shuffle=True, drop_last=True)
 
     encoder = FunctionalEncoder().to(device)
     optimizer = torch.optim.Adam(encoder.parameters(), lr=args.lr)

@@ -60,6 +60,9 @@ def main():
     encoder.load_state_dict(torch.load(os.path.join(args.model_dir, "encoder_pretrained.pt"), map_location=device))
     encoder.eval()
 
+    for p in encoder.parameters():
+        p.requires_grad = False
+
     model = DelayPredictor(encoder, num_heads=args.num_heads).to(device)
     optimizer = torch.optim.Adam(filter(lambda p: p.requires_grad, model.parameters()), lr=args.lr)
     criterion = nn.SmoothL1Loss()  # Huber loss
@@ -70,14 +73,16 @@ def main():
         model.train()
         total_loss = 0
         for tt, feat, _, _, impl, _, _, cost in train_loader:
-            tt, feat, cost = tt.to(device), feat.to(device), cost.to(device)
+            tt, feat, cost = tt.to(device), feat.to(device), cost.to(device).float()
+            assert (cost >= 0).all(), "Invalid cost detected"
+
             pred = model(tt, feat)
             loss = criterion(pred, cost)
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
             total_loss += loss.item() * tt.size(0)
-        train_loss = total_loss / len(train_loader)
+        train_loss = total_loss / len(train_loader.dataset)
         train_losses.append(train_loss)
 
         model.eval()
@@ -85,10 +90,12 @@ def main():
         with torch.no_grad():
             for tt, feat, _, _, impl, _, _, cost in val_loader:
                 tt, feat, cost = tt.to(device), feat.to(device), cost.to(device)
+                assert (cost >= 0).all(), "Invalid cost detected"
+                
                 pred = model(tt, feat)
                 loss = criterion(pred, cost)
                 val_loss += loss.item() * tt.size(0)
-        val_loss /= len(val_loader)
+        val_loss /= len(val_loader.dataset)
         val_losses.append(val_loss)
         print(f"Epoch {epoch+1}: Train Loss={train_loss:.4f} | Val Loss={val_loss:.4f}")
 
