@@ -88,7 +88,7 @@ static std::vector<float> extractCutFeaturesStatic(
 
 /**
  * ABC command: dump_training_data -o <output.pt>
- * Traverses the mapped network and saves cut data (truth table, delay, features)
+ * Traverses the mapped network and saves cut data (truth table, features, delay, area, qor)
  * into a PyTorch tensor file.
  */
 int Abc_CommandDumpTrainingData(Abc_Frame_t* pAbc, int argc, char** argv) {

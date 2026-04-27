@@ -48,7 +48,7 @@ struct CutRec
     int32_t      tt_neg;
     float        feat[ML_FEAT_DIM];
     float        score;
-    float        delay;
+    float        cost; // qor value
     float        estArr;
     bool         keep;
 };
@@ -132,7 +132,7 @@ static void CollectRecords( Map_Man_t * pMan, int maxLevel, int maxFanout, int m
             r.tt_pos = 0;
             r.tt_neg = 0;
             r.score  = 0.0f;
-            r.delay  = std::numeric_limits<float>::max();
+            r.cost   = std::numeric_limits<float>::max();
             r.estArr = 0.0f;
             r.keep   = true;
 
@@ -219,7 +219,7 @@ static void RunEncoderClassifier( Map_MlContext_t * pCtx, std::vector<CutRec> & 
 
 }
 
-static void RunDelayPredictor( Map_MlContext_t * pCtx, std::vector<CutRec> & recs ){
+static void RunQorPredictor( Map_MlContext_t * pCtx, std::vector<CutRec> & recs ){
     const int N = (int)recs.size();
     if ( N == 0 )
         return;
@@ -245,7 +245,7 @@ static void RunDelayPredictor( Map_MlContext_t * pCtx, std::vector<CutRec> & rec
 
         auto d = del.accessor<float,1>();
         for ( int i = 0; i < bsz; ++i )
-            recs[base + i].delay = d[i];
+            recs[base + i].cost = d[i];
     }
 }
 
@@ -282,7 +282,7 @@ static void RunSweep( Map_Man_t * pMan, std::vector<CutRec> & recs,
                 if ( pLeaf && pLeaf->Num >= 0 && pLeaf->Num < N )
                     maxLeafArr = std::max( maxLeafArr, nodeAvgArr[pLeaf->Num] );
             }
-            float arr = recs[r].delay + maxLeafArr;
+            float arr = recs[r].cost + maxLeafArr;
 
             unsigned uTruth[2];
             uTruth[0] = (unsigned)recs[r].tt_pos;
@@ -344,7 +344,7 @@ static void RunSweep( Map_Man_t * pMan, std::vector<CutRec> & recs,
                 if ( pLeaf && pLeaf->Num >= 0 && pLeaf->Num < N )
                     maxLeafArr = std::max( maxLeafArr, nodeAvgArr[pLeaf->Num] );
             }
-            recs[idx].estArr = recs[idx].delay + maxLeafArr;
+            recs[idx].estArr = recs[idx].cost + maxLeafArr;
             sumArr += recs[idx].estArr;
         }
         nodeAvgArr[pNode->Num] = sumArr / (float)selected.size();
@@ -401,13 +401,13 @@ static void PruneLists( Map_Man_t * pMan, std::vector<CutRec> & recs,
             continue;
         }
 
-        // Normal ML-guided path: sort by (keep desc, estArr asc, delay asc, score desc)
+        // Normal ML-guided path: sort by (keep desc, estArr asc, cost asc, score desc)
         std::sort( recs.begin() + b, recs.begin() + e,
             []( const CutRec & a, const CutRec & b )
             {
                 if ( a.keep != b.keep )  return a.keep > b.keep;
                 if ( a.estArr != b.estArr ) return a.estArr < b.estArr;
-                if ( a.delay  != b.delay  ) return a.delay  < b.delay;
+                if ( a.cost  != b.cost  ) return a.cost  < b.cost;
                 return a.score > b.score;
             });
 
@@ -450,7 +450,7 @@ Map_MlContext_t * Map_MlContextCreate( const char * pModelDir )
     {
         pCtx->encoder    = load( "encoder_scripted.pt" );
         pCtx->classifier = load( "classifier_scripted.pt" );
-        pCtx->predictor  = load( "delay_predictor_scripted.pt" );
+        pCtx->predictor  = load( "qor_predictor_scripted.pt" );
         pCtx->valid = true;
     }
     catch ( const c10::Error & e )
@@ -549,8 +549,8 @@ int Map_MlFilterCuts( Map_Man_t * pMan, Map_MlContext_t * pCtx, const Map_MlPara
         }
     }
 
-    /* ---- Phase 3: delay predictor ---- */
-    RunDelayPredictor( pCtx, recs );
+    /* ---- Phase 3: cost predictor ---- */
+    RunQorPredictor( pCtx, recs );
 
     /* ---- Phase 4: DP sweep – select top-K cuts per node ---- */
     RunSweep( pMan, recs, nodeStart, skipNode, pParams->nTopK );

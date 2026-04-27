@@ -1,6 +1,6 @@
 """
-Training script for the delay predictor.
-Trains a regression model to estimate the technology-mapped delay of a structural cut,
+Training script for the QoR predictor.
+Trains a regression model to estimate the technology-mapped QoR of a structural cut,
 combining pre-trained functional embeddings with structural attention pooling.
 """
 
@@ -10,11 +10,11 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, ConcatDataset, Subset, random_split
 from ml.utils import CutDataset
-from ml.models import FunctionalEncoder, DelayPredictor
+from ml.models import FunctionalEncoder, QorPredictor
 
 def parse_args():
-    """Parses command-line arguments for training the delay predictor."""
-    parser = argparse.ArgumentParser(description="Train delay predictor")
+    """Parses command-line arguments for training the QoR predictor."""
+    parser = argparse.ArgumentParser(description="Train QoR predictor")
     parser.add_argument("--data_dir", type=str, default="./ml/data")
     parser.add_argument("--model_dir", type=str, default="./ml/models/weights")
     parser.add_argument("--batch_size", type=int, default=64)
@@ -25,7 +25,7 @@ def parse_args():
     return parser.parse_args()
 
 def main():
-    """Main execution block for training the delay predictor."""
+    """Main execution block for training the QoR predictor."""
     args = parse_args()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
@@ -65,7 +65,7 @@ def main():
     for p in encoder.parameters():
         p.requires_grad = False
 
-    model = DelayPredictor(encoder, num_heads=args.num_heads).to(device)
+    model = QorPredictor(encoder, num_heads=args.num_heads).to(device)
     optimizer = torch.optim.Adam(filter(lambda p: p.requires_grad, model.parameters()), lr=args.lr)
     criterion = nn.SmoothL1Loss()  # Huber loss
 
@@ -101,8 +101,8 @@ def main():
         val_losses.append(val_loss)
         print(f"Epoch {epoch+1}: Train Loss={train_loss:.4f} | Val Loss={val_loss:.4f}")
 
-    torch.save(model.state_dict(), os.path.join(args.model_dir, f"delay_model_heads{args.num_heads}.pt"))
-    print("Delay predictor saved.")
+    torch.save(model.state_dict(), os.path.join(args.model_dir, f"qor_model_heads{args.num_heads}.pt"))
+    print("QoR predictor saved.")
 
     if args.plot:
         import matplotlib.pyplot as plt
@@ -112,8 +112,8 @@ def main():
         plt.xlabel('Epoch')
         plt.ylabel('Loss')
         plt.legend()
-        plt.title(f'Delay Predictor (Heads={args.num_heads})')
-        # plt.savefig(os.path.join(args.model_dir, "delay_training_curves.png"))
+        plt.title(f'QoR Predictor (Heads={args.num_heads})')
+        # plt.savefig(os.path.join(args.model_dir, "qor_training_curves.png"))
         plt.show()
 
 if __name__ == "__main__":

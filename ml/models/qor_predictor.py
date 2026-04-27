@@ -1,6 +1,6 @@
 """
-Delay predictor module that combines functional and structural embeddings 
-to estimate the technology-mapped delay of a structural cut.
+QoR predictor module that combines functional and structural embeddings 
+to estimate the technology-mapped QoR of a structural cut.
 """
 
 import torch
@@ -48,10 +48,6 @@ class MultiHeadAttentionPooling(nn.Module):
         q = q.unsqueeze(1)
         
         # Mask out non-existent padded leaves (all features zero)
-        # mask = (leaves.abs().sum(dim=-1) > 0)
-        # scores = (q * k).sum(-1) / (self.head_dim ** 0.5)
-        # scores = scores.masked_fill(~mask.unsqueeze(-1), float('-inf'))
-        # alpha = torch.softmax(scores, dim=1)
         scores = (q * k).sum(-1) / (self.head_dim ** 0.5)
         scores = scores.masked_fill(~padding_mask.unsqueeze(-1), float('-inf'))
         alpha = torch.softmax(scores, dim=1)
@@ -95,15 +91,15 @@ class StructuralEncoder(nn.Module):
         return self.net(x)
 
 
-class DelayPredictor(nn.Module):
+class QorPredictor(nn.Module):
     """
-    A regression model that predicts the estimated mapped delay of a cut.
+    A regression model that predicts the estimated mapped QoR of a cut.
     It fuses pre-trained functional embeddings with locally extracted structural 
     embeddings using attention, and passes them through an MLP.
     """
     def __init__(self, pretrained_encoder, num_heads=1):
         """
-        Initializes the delay predictor.
+        Initializes the QoR predictor.
         
         Args:
             pretrained_encoder (nn.Module): The frozen pre-trained functional encoder.
@@ -128,7 +124,7 @@ class DelayPredictor(nn.Module):
 
     def forward(self, tt, features):
         """
-        Forward pass to predict the technology-mapped delay.
+        Forward pass to predict the technology-mapped QoR.
         
         Args:
             tt (torch.Tensor): Integer truth tables of the cuts.
@@ -136,7 +132,7 @@ class DelayPredictor(nn.Module):
                                      and up to 5 leaves.
                                      
         Returns:
-            torch.Tensor: Predicted mapped delays.
+            torch.Tensor: Predicted mapped qors.
         """
         tt = tt.long()
         # Retrieve pre-trained functional embeddings

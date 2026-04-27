@@ -1,6 +1,6 @@
 """
 Inference script for evaluating the end-to-end ML models on dataset files.
-Runs the pre-trained functional encoder, classifier, and delay predictor models 
+Runs the pre-trained functional encoder, classifier, and QoR predictor models 
 sequentially and profiles their execution times.
 """
 
@@ -11,7 +11,7 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 from ml.utils import CutDataset
-from ml.models import FunctionalEncoder, ClassifierHead, DelayPredictor
+from ml.models import FunctionalEncoder, ClassifierHead, QorPredictor
 
 def parse_args():
     """Parses command-line arguments for running inference."""
@@ -46,8 +46,8 @@ def main():
     classifier.load_state_dict(torch.load(os.path.join(args.model_dir, "classifier_head.pt"), map_location=device))
     classifier.eval()
 
-    predictor = DelayPredictor(encoder, num_heads=args.num_heads).to(device)
-    predictor.load_state_dict(torch.load(os.path.join(args.model_dir, f"delay_model_heads{args.num_heads}.pt"), map_location=device))
+    predictor = QorPredictor(encoder, num_heads=args.num_heads).to(device)
+    predictor.load_state_dict(torch.load(os.path.join(args.model_dir, f"qor_model_heads{args.num_heads}.pt"), map_location=device))
     predictor.eval()
 
     times_impl = []
@@ -69,7 +69,7 @@ def main():
             end_classifier = time.perf_counter()
             classifier_time = (end_classifier - start) / tt.size(0)
 
-            # For implementable ones, run delay predictor
+            # For implementable ones, run QoR predictor
             impl_mask = pred_cls == 1
             if impl_mask.any():
                 # We need to run predictor only on those samples

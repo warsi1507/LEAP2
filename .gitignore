@@ -13,3 +13,4 @@ ml/models/weights/*
 
 *.csv
 *.log
+*.txt
